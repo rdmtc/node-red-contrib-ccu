@@ -107,6 +107,11 @@ module.exports = function (RED) {
 
     const ccu = {network: {listen: [], ports: []}};
 
+    // the callback ports the connection nodes of this runtime listen on, port -> {node, protocol}:
+    // a port that is taken names the config node holding it (two connection nodes with the same
+    // port, e.g. after importing a flow that carried a copy of one)
+    const callbackPorts = new Map();
+
     /**
      *
      * @param start
@@ -1127,7 +1132,7 @@ module.exports = function (RED) {
             }
 
             waiting = Boolean(waiting) && !connected;
-            if (connected && this.ifaceError[iface]) {
+            if (connected && this.ifaceError[iface] && !this.serverError[iface]) {
                 delete this.ifaceError[iface];
                 this.ifaceStatus[iface] = null; // the nodes drop the error text
             }
@@ -4266,6 +4271,12 @@ module.exports = function (RED) {
                 }
             });
 
+            callbackPorts.forEach((holder, port) => {
+                if (holder.node === this) {
+                    callbackPorts.delete(port);
+                }
+            });
+
             this.logger.debug('queue binrpc server closing');
             calls.push(() => {
                 return new Promise((resolve) => {
@@ -4337,6 +4348,54 @@ module.exports = function (RED) {
         }
 
         /**
+         * The callback server of a protocol could not listen (the port is taken, the address is
+         * gone): the interfaces that use it show why, the log names the port and who holds it, and
+         * the rest of the runtime keeps running.
+         * @param {string} protocol binrpc, http or https
+         * @param {number} port the callback port
+         * @param {Error} err the socket's error
+         */
+        callbackServerError(protocol, port, err) {
+            const kind = protocol === 'binrpc' ? 'BINRPC' : 'XMLRPC';
+            let text;
+            if (err && err.code === 'EADDRINUSE') {
+                const holder = callbackPorts.get(port);
+                const other = holder && holder.node !== this ? holder.node : null;
+                const name = other ? '"' + (other.name || other.id) + '" (' + other.id + ')' : '';
+                this.logger.error(
+                    kind +
+                        ' listening port ' +
+                        port +
+                        ' is already in use' +
+                        (other
+                            ? ' by the ccu-connection config node ' + name
+                            : ' by another process or an older ccu-connection config node') +
+                        ' - give this config node "' +
+                        (this.name || this.id) +
+                        '" (' +
+                        this.id +
+                        ') another ' +
+                        kind +
+                        ' listening port, or delete one of the two',
+                );
+                text = 'port ' + port + ' in use' + (other ? ' by ' + (other.name || other.id) : '');
+            } else {
+                const message = (err && err.message) || String(err);
+                this.logger.error(kind + ' server on port ' + port + ': ' + message);
+                text = kind + ' server: ' + ((err && err.code) || message);
+            }
+
+            Object.keys(this.ifaceTypes).forEach((iface) => {
+                if (this.enabledIfaces.includes(iface) && this.ifaceTypes[iface].protocol === protocol) {
+                    this.serverError[iface] = text;
+                    this.ifaceError[iface] = text;
+                    this.ifaceStatus[iface] = false;
+                }
+            });
+            this.pushStatus();
+        }
+
+        /**
          *
          * @param iface
          * @returns {string}
@@ -4349,6 +4408,7 @@ module.exports = function (RED) {
                 this.servers[protocol] = rpc.createServer({host: this.rpcServerHost, port}, () => {
                     // Todo homematic-xmlrpc and binrpc module: clarify onListening callback params
                     this.logger.info(protocol === 'binrpc' ? 'binrpc' : 'xmlrpc', 'server listening on', url);
+                    callbackPorts.set(port, {node: this, protocol});
                     this.serverError[iface] = null;
                 });
                 if (this.servers[protocol].httpServer) {
@@ -4363,12 +4423,11 @@ module.exports = function (RED) {
                     this.servers[protocol].httpServer.headersTimeout = KEEP_ALIVE_TIMEOUT_MS + 5000;
                 }
 
-                // Todo binrpc module: emit error event on server object to eliminate the reach-in
-                const errorEmitter = protocol === 'binrpc' ? this.servers[protocol].server : this.servers[protocol];
-                errorEmitter.on('error', (err) => {
-                    this.logger.error(protocol + ' ' + err.message);
-                    this.serverError[iface] = err.message;
-                });
+                // Both modules re-emit the errors of their listening socket on the server object.
+                // The listener sits there: binrpc >= 4.2 re-emits on its Server, and an 'error'
+                // without a listener is thrown - a taken callback port (EADDRINUSE) ended the
+                // whole Node-RED process instead of this connection.
+                this.servers[protocol].on('error', (err) => this.callbackServerError(protocol, port, err));
 
                 Object.keys(this.rpcMethods).forEach((method) => {
                     this.servers[protocol].on(method, (err, parameters, callback) => {

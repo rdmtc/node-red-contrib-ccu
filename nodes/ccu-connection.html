@@ -14,6 +14,23 @@
         ccuActivePairing = null;
     };
 
+    // a callback port another connection node listens on, too: only one of the two can open it
+    // (a flow imported with a copy of the connection node brings the same ports)
+    const ccuUniquePort = function (value) {
+        if (!value) {
+            return false;
+        }
+
+        let taken = false;
+        RED.nodes.eachConfig(node => {
+            if (node.type === 'ccu-connection' && node.id !== this.id && !node.d &&
+                (String(node.rpcBinPort) === String(value) || String(node.rpcXmlPort) === String(value))) {
+                taken = true;
+            }
+        });
+        return !taken || 'port ' + value + ' is used by another ccu-connection node';
+    };
+
     RED.nodes.registerType('ccu-connection', {
         category: 'config',
         defaults: {
@@ -45,8 +62,8 @@
             rpcPingTimeout: {value: 60},
             rpcInitAddress: {value: ''},
             rpcServerHost: {value: '', required: true},
-            rpcBinPort: {value: '', required: true},
-            rpcXmlPort: {value: '', required: true},
+            rpcBinPort: {value: '', required: true, validate: ccuUniquePort},
+            rpcXmlPort: {value: '', required: true, validate: ccuUniquePort},
             
             tls: {value: false},
             inSecure: {value: false},
