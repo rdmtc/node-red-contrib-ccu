@@ -5,6 +5,22 @@ Notable changes to node-red-contrib-ccu. Format follows
 user-visible symptom and the cause, not the commit list (the release notes
 append commits automatically).
 
+## Unreleased
+
+### Fixed
+
+- **A taken callback port crashed Node-RED.** When the BINRPC listening port
+  of a ccu-connection node was already in use - by a second connection node
+  with the same port, as a flow imported with a copy of the connection node
+  brings it, or by another process - Node-RED ended with
+  `listen EADDRINUSE` at every start (on RedMatic: only the safe mode was
+  left). Since 4.1.0 the error of the BINRPC callback server went unheard.
+  Now only that connection fails: its nodes show `port <n> in use`, the log
+  names the port and the connection node holding it, and the rest of the
+  runtime keeps running. The editor marks a connection node whose listening
+  port another connection node uses. Reported by HA_Beginner
+  (homematic-forum).
+
 ## 4.17.0 (2026-11-28)
 
 ### Changed
