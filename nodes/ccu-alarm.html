@@ -26,36 +26,51 @@
             const $select = $('#select-input-area');
             const $tip = $('#ccu-alarm-none');
             const current = this.area;
+            let request = 0;
 
             function load(nodeId) {
-                $select.html('').hide();
-                $tip.hide();
-                $area.show();
+                // the dialog's own change event of the CCU field loads a second time: only the last
+                // answer fills the list
+                const mine = ++request;
                 if (!nodeId || nodeId === '_ADD_') {
+                    $select.html('').hide();
+                    $tip.hide();
+                    $area.show();
                     return;
                 }
 
                 // task 38: only the alarm addon's areas (devices of the type ALARM-AREA)
                 $.getJSON('ccu?type=alarm&config=' + nodeId, data => {
+                    if (mine !== request) {
+                        return;
+                    }
+
+                    const want = $select.is(':visible') ? $select.val() : $area.val() || current;
+                    $select.html('');
                     const addresses = Object.keys(data || {}).sort((a, b) =>
                         String(data[a].name).localeCompare(String(data[b].name)));
                     if (addresses.length === 0) {
+                        $select.hide();
+                        $area.show();
                         $tip.show();
                         return;
                     }
 
-                    if (current && !addresses.includes(current)) {
-                        $select.append($('<option>').val(current).text(current + ' (not on the system)'));
+                    $tip.hide();
+                    if (want && !addresses.includes(want)) {
+                        $select.append($('<option>').val(want).text(want + ' (not on the system)'));
                     }
 
                     addresses.forEach(address => {
                         $select.append($('<option>').val(address).text(data[address].name + ' (' + address + ')'));
                     });
-                    $select.val(current || addresses[0]);
+                    $select.val(want || addresses[0]);
                     $area.hide();
                     $select.show();
                 }).fail(() => {
-                    $tip.show();
+                    if (mine === request) {
+                        $tip.show();
+                    }
                 });
             }
 
