@@ -1,0 +1,74 @@
+<script type="text/html" data-help-name="ccu-alarm">
+    <p>Ein Bereich der Alarmanlage von openccu-lite (das Addon <i>Alarmanlage</i>): sein Zustand und seine Alarme
+    am Ausgang, Scharf- und Unscharfschalten, Stummschalten, Bestätigen und Panik am Eingang.</p>
+    <p>Die Alarmanlage ist eine Schnittstelle des Systems mit dem Namen <code>Alarm</code>; jeder Bereich ist dort
+    ein Gerät <code>area-&lt;Schlüssel&gt;</code> vom Typ <code>ALARM-AREA</code>. Die Verbindung folgt ihr über
+    die lite-rpc des Systems, ohne Häkchen. Die Auswahl <i>Bereich</i> zeigt nur diese Geräte. Auf einer CCU, ohne
+    lite-rpc oder ohne das Addon sagt der Node es (<i>needs openccu-lite</i>, <i>needs lite-rpc</i>, <i>alarm addon
+    not installed</i>).</p>
+
+    <h3>Eingang</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>Der Befehl:
+            <ul>
+                <li><code>arm_home</code> - im Hüllschutz scharf schalten (<code>ARM</code> = <code>PERIMETER</code>)</li>
+                <li><code>arm_away</code> - im Vollschutz scharf schalten (<code>ARM</code> = <code>FULL</code>)</li>
+                <li><code>disarm</code> - unscharf schalten (<code>ARM</code> = <code>DISARMED</code>)</li>
+                <li><code>silence</code> - die Sirene stummschalten (<code>SILENCE</code>)</li>
+                <li><code>acknowledge</code> - den Alarm bestätigen (<code>ACKNOWLEDGE</code>)</li>
+                <li><code>panic</code> - einen Panikalarm auslösen (<code>PANIC</code>)</li>
+            </ul>
+            Groß- und Kleinschreibung zählt nicht. Die Dienste und Zustände von Home Assistant werden ebenso
+            verstanden: <code>alarm_arm_home</code>/<code>armed_home</code>, <code>alarm_arm_away</code>/<code>armed_away</code>,
+            <code>alarm_disarm</code>/<code>disarmed</code>, <code>alarm_trigger</code>.
+        </dd>
+    </dl>
+    <p><b>Was ein Befehl darf, entscheidet die Alarmanlage.</b> Scharf schalten, unscharf schalten, stummschalten
+    und bestätigen werden abgelehnt, solange der Schalter <i>Scharf/Unscharf über lite-rpc erlauben</i> des Bereichs
+    aus ist - bei einem neuen Bereich ist er aus. Einzuschalten ist er in der Alarmanlage unter
+    <i>Bereiche → (der Bereich) → Scharf/Unscharf über lite-rpc erlauben</i>. Der Node zeigt dann
+    <i>refused: lite-rpc switch off</i> und meldet einen Fehler (für einen <i>catch</i>-Node), der den Schalter
+    nennt. Scharf schalten wird auch mit dem Schalter abgelehnt, solange Melder nicht in Ordnung sind; der Fehler
+    nennt sie (<i>not ready: Fenster Küche (open)</i>), <code>msg.ready</code> sagt es vorher.
+    <b>Ein Panikalarm geht immer</b>, ohne den Schalter.</p>
+
+    <h3>Ausgang</h3>
+    <p>Eine Nachricht bei jeder Änderung des Bereichs; was in einem Schritt zusammen geändert wird (Zustand, Alarm,
+    Melder), kommt in einer Nachricht.</p>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>Der Zustand, wie Home Assistant ihn nennt: <code>disarmed</code>, <code>arming</code> (Ausgangsverzögerung),
+        <code>armed_home</code> (Hüllschutz), <code>armed_away</code> (Vollschutz), <code>pending</code>
+        (Eingangsverzögerung), <code>triggered</code> (Alarm).</dd>
+        <dt>state <span class="property-type">string</span></dt>
+        <dd>Derselbe Zustand mit dem Namen des Datenpunkts <code>STATE</code>: <code>DISARMED</code>, <code>ARMING</code>,
+        <code>ARMED_PERIMETER</code>, <code>ARMED_FULL</code>, <code>ENTRY_DELAY</code>, <code>TRIGGERED</code>.</dd>
+        <dt>payloadPrevious <span class="property-type">string</span></dt>
+        <dd>Der Zustand der vorigen Nachricht.</dd>
+        <dt>alarm <span class="property-type">object</span></dt>
+        <dd><code>active</code>: ein Alarm läuft oder ist vermerkt und nicht bestätigt; <code>kind</code>:
+        <code>intrusion</code>, <code>tamper</code>, <code>panic</code>, <code>hazard</code> oder <code>null</code>;
+        <code>sensor</code>: der Name des Melders, der ihn zuerst ausgelöst hat, oder <code>null</code>.</dd>
+        <dt>ready <span class="property-type">boolean</span></dt>
+        <dd>Nichts hindert den Bereich daran, im Vollschutz scharf zu schalten.</dd>
+        <dt>openSensors <span class="property-type">number</span></dt>
+        <dd>Wie viele Melder ihn daran hindern.</dd>
+        <dt>delay <span class="property-type">number</span></dt>
+        <dd>Die Länge der laufenden Ausgangs- oder Eingangsverzögerung in Sekunden, 0, wenn keine läuft.</dd>
+        <dt>prealarm <span class="property-type">boolean</span></dt>
+        <dd>Ein Voralarm läuft.</dd>
+        <dt>area <span class="property-type">object</span></dt>
+        <dd><code>key</code>, <code>address</code> (<code>area-&lt;Schlüssel&gt;</code>) und <code>name</code> des Bereichs.</dd>
+        <dt>changed <span class="property-type">array</span></dt>
+        <dd>Die Datenpunkte, die sich geändert haben; leer bei der Nachricht beim Start.</dd>
+        <dt>cache <span class="property-type">boolean</span></dt>
+        <dd><code>true</code> bei der Nachricht beim Start (<i>Zustand beim Start ausgeben</i>).</dd>
+    </dl>
+    <p>Der Status des Nodes zeigt den Zustand, einen Alarm, einen Voralarm, einen nicht bereiten Bereich und eine
+    Ablehnung.</p>
+
+    <h3>Topic</h3>
+    <p><code>msg.topic</code> wird aus dem Feld <i>Topic</i> gebildet; <code>${Name}</code> steht für den Namen des
+    Bereichs (Vorgabe <code>hm/status/alarm/${Name}</code>).</p>
+</script>

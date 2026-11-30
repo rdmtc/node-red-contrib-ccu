@@ -1,0 +1,109 @@
+<script type="text/javascript">
+    RED.nodes.registerType('ccu-alarm', {
+
+        category: 'ccu',
+        defaults: {
+            name: {value: ''},
+            ccuConfig: {value: 'localhost', type: 'ccu-connection', required: true},
+            area: {value: '', required: true, validate: RED.validators.regex(/^area-[^:\s]+$/)},
+            topic: {value: 'hm/status/alarm/${Name}'},
+            cache: {value: true}
+        },
+        inputs: 1,
+        outputs: 1,
+        icon: 'ccu.png',
+        color: '#E2A3A3',
+        paletteLabel: 'alarm',
+        align: 'left',
+        label() {
+            return this.name || this.area || 'alarm';
+        },
+        labelStyle() {
+            return this.name ? 'node_label_italic' : '';
+        },
+        oneditprepare() {
+            const $area = $('#node-input-area');
+            const $select = $('#select-input-area');
+            const $tip = $('#ccu-alarm-none');
+            const current = this.area;
+
+            function load(nodeId) {
+                $select.html('').hide();
+                $tip.hide();
+                $area.show();
+                if (!nodeId || nodeId === '_ADD_') {
+                    return;
+                }
+
+                // task 38: only the alarm addon's areas (devices of the type ALARM-AREA)
+                $.getJSON('ccu?type=alarm&config=' + nodeId, data => {
+                    const addresses = Object.keys(data || {}).sort((a, b) =>
+                        String(data[a].name).localeCompare(String(data[b].name)));
+                    if (addresses.length === 0) {
+                        $tip.show();
+                        return;
+                    }
+
+                    if (current && !addresses.includes(current)) {
+                        $select.append($('<option>').val(current).text(current + ' (not on the system)'));
+                    }
+
+                    addresses.forEach(address => {
+                        $select.append($('<option>').val(address).text(data[address].name + ' (' + address + ')'));
+                    });
+                    $select.val(current || addresses[0]);
+                    $area.hide();
+                    $select.show();
+                }).fail(() => {
+                    $tip.show();
+                });
+            }
+
+            load(this.ccuConfig);
+            $('#node-input-ccuConfig').change(() => load($('#node-input-ccuConfig').val()));
+        },
+        oneditsave() {
+            const $select = $('#select-input-area');
+            if ($select.is(':visible')) {
+                $('#node-input-area').val($select.val());
+            }
+        }
+    });
+</script>
+
+<script type="text/html" data-template-name="ccu-alarm">
+    <style>
+        label.ccu-checkbox {
+            display: block !important;
+            width: auto !important;
+        }
+        label.ccu-checkbox input {
+            width: auto !important;
+            margin-top: -3px !important;
+        }
+        select.ccu-dropdown {
+            width: 70%;
+        }
+    </style>
+    <div class="form-row">
+        <label for="node-input-ccuConfig"><i class="icon-globe"></i> CCU</label>
+        <input type="text" id="node-input-ccuConfig">
+    </div>
+    <div class="form-row">
+        <label for="node-input-area"><i class="fa fa-shield"></i> <span data-i18n="ccu-alarm.area"></span></label>
+        <input type="text" id="node-input-area" placeholder="area-…">
+        <select id="select-input-area" style="display:none" class="ccu-dropdown"></select>
+    </div>
+    <div class="form-tips" id="ccu-alarm-none" style="display:none" data-i18n="ccu-alarm.none"></div>
+    <div class="form-row">
+        <label class="ccu-checkbox" for="node-input-cache"><input type="checkbox" id="node-input-cache"> <span data-i18n="ccu-alarm.cache"></span></label>
+    </div>
+    <div class="form-row">
+        <label for="node-input-topic"><i class="icon-tasks"></i> Topic</label>
+        <input type="text" id="node-input-topic">
+    </div>
+    <div class="form-row">
+        <label for="node-input-name"><i class="icon-bookmark"></i> Name</label>
+        <input type="text" id="node-input-name">
+    </div>
+</script>

@@ -1,0 +1,7 @@
+{
+  "ccu-alarm": {
+    "area": "Area",
+    "cache": "Emit the state on start",
+    "none": "No alarm areas found. The areas come from the alarm system addon on openccu-lite, through the system's lite-rpc."
+  }
+}

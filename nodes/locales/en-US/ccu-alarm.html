@@ -1,0 +1,72 @@
+<script type="text/html" data-help-name="ccu-alarm">
+    <p>An area of openccu-lite's alarm system (the <i>alarm system</i> addon): its state and its alarms at the
+    output; arming, disarming, silencing, acknowledging and panic at the input.</p>
+    <p>The alarm system is an interface of the system called <code>Alarm</code>; every area is a device
+    <code>area-&lt;key&gt;</code> of the type <code>ALARM-AREA</code> there. The connection follows it through the
+    system's lite-rpc, without a checkbox. The <i>Area</i> picker shows only these devices. On a CCU, without
+    lite-rpc or without the addon the node says so (<i>needs openccu-lite</i>, <i>needs lite-rpc</i>, <i>alarm addon
+    not installed</i>).</p>
+
+    <h3>Input</h3>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>The command:
+            <ul>
+                <li><code>arm_home</code> - arm at perimeter protection (<code>ARM</code> = <code>PERIMETER</code>)</li>
+                <li><code>arm_away</code> - arm at full protection (<code>ARM</code> = <code>FULL</code>)</li>
+                <li><code>disarm</code> - disarm (<code>ARM</code> = <code>DISARMED</code>)</li>
+                <li><code>silence</code> - silence the siren (<code>SILENCE</code>)</li>
+                <li><code>acknowledge</code> - acknowledge the alarm (<code>ACKNOWLEDGE</code>)</li>
+                <li><code>panic</code> - raise a panic alarm (<code>PANIC</code>)</li>
+            </ul>
+            Case does not matter. Home Assistant's services and states are understood as well:
+            <code>alarm_arm_home</code>/<code>armed_home</code>, <code>alarm_arm_away</code>/<code>armed_away</code>,
+            <code>alarm_disarm</code>/<code>disarmed</code>, <code>alarm_trigger</code>.
+        </dd>
+    </dl>
+    <p><b>What a command may do is decided by the alarm system.</b> Arming, disarming, silencing and acknowledging
+    are refused unless the area's switch <i>Allow arming and disarming over lite-rpc</i> (German <i>Scharf/Unscharf
+    über lite-rpc erlauben</i>) is on - it is off for a new area. It is switched on in the alarm system under
+    <i>Areas → (the area) → Allow arming and disarming over lite-rpc</i>. The node then shows <i>refused: lite-rpc
+    switch off</i> and reports an error (for a <i>catch</i> node) that names the switch. Arming is refused, even with
+    the switch on, while sensors are not in order; the error names them (<i>not ready: Kitchen window (open)</i>),
+    and <code>msg.ready</code> says so beforehand. <b>A panic alarm always works</b>, without the switch.</p>
+
+    <h3>Output</h3>
+    <p>A message at every change of the area; what changes together in one step (state, alarm, sensors) comes in one
+    message.</p>
+    <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>The state as Home Assistant names it: <code>disarmed</code>, <code>arming</code> (exit delay),
+        <code>armed_home</code> (perimeter), <code>armed_away</code> (full protection), <code>pending</code> (entry
+        delay), <code>triggered</code> (alarm).</dd>
+        <dt>state <span class="property-type">string</span></dt>
+        <dd>The same state by the name of the datapoint <code>STATE</code>: <code>DISARMED</code>, <code>ARMING</code>,
+        <code>ARMED_PERIMETER</code>, <code>ARMED_FULL</code>, <code>ENTRY_DELAY</code>, <code>TRIGGERED</code>.</dd>
+        <dt>payloadPrevious <span class="property-type">string</span></dt>
+        <dd>The state of the message before.</dd>
+        <dt>alarm <span class="property-type">object</span></dt>
+        <dd><code>active</code>: an alarm is running or is noted and not acknowledged; <code>kind</code>:
+        <code>intrusion</code>, <code>tamper</code>, <code>panic</code>, <code>hazard</code> or <code>null</code>;
+        <code>sensor</code>: the name of the sensor that raised it first, or <code>null</code>.</dd>
+        <dt>ready <span class="property-type">boolean</span></dt>
+        <dd>Nothing keeps the area from arming at full protection.</dd>
+        <dt>openSensors <span class="property-type">number</span></dt>
+        <dd>How many sensors keep it from that.</dd>
+        <dt>delay <span class="property-type">number</span></dt>
+        <dd>The length of the exit or entry delay that is running, in seconds; 0 when none is.</dd>
+        <dt>prealarm <span class="property-type">boolean</span></dt>
+        <dd>A pre-alarm is running.</dd>
+        <dt>area <span class="property-type">object</span></dt>
+        <dd>The area's <code>key</code>, <code>address</code> (<code>area-&lt;key&gt;</code>) and <code>name</code>.</dd>
+        <dt>changed <span class="property-type">array</span></dt>
+        <dd>The datapoints that changed; empty for the message at start.</dd>
+        <dt>cache <span class="property-type">boolean</span></dt>
+        <dd><code>true</code> for the message at start (<i>Emit the state on start</i>).</dd>
+    </dl>
+    <p>The node's status shows the state, an alarm, a pre-alarm, an area that is not ready, and a refusal.</p>
+
+    <h3>Topic</h3>
+    <p><code>msg.topic</code> is built from the <i>Topic</i> field; <code>${Name}</code> stands for the area's name
+    (default <code>hm/status/alarm/${Name}</code>).</p>
+</script>

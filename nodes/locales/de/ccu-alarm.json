@@ -1,0 +1,7 @@
+{
+  "ccu-alarm": {
+    "area": "Bereich",
+    "cache": "Zustand beim Start ausgeben",
+    "none": "Keine Alarmbereiche gefunden. Die Bereiche kommen vom Alarmanlagen-Addon auf openccu-lite über die lite-rpc des Systems."
+  }
+}

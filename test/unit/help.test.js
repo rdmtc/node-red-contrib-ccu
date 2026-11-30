@@ -32,8 +32,8 @@ function textLength(html) {
         .trim().length;
 }
 
-test('the package registers the sixteen node files', () => {
-    assert.equal(nodeFiles.length, 16);
+test('the package registers the seventeen node files', () => {
+    assert.equal(nodeFiles.length, 17);
 });
 
 for (const jsFile of nodeFiles) {

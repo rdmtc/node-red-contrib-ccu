@@ -20,6 +20,7 @@ const metaProvider = require('./lib/metaprovider.js');
 const {InitRetry, retryDelay, RETRY_INTERVAL} = require('./lib/initretry.js');
 const lite = require('./lib/lite.js');
 const logic = require('./lib/logic.js');
+const alarm = require('./lib/alarm.js');
 const {Pairings} = require('./lib/pairing.js');
 const {
     writeJsonAtomic,
@@ -423,6 +424,25 @@ module.exports = function (RED) {
                 case 'program':
                     res.status(200).send(JSON.stringify(config.program));
                     break;
+
+                case 'alarm': {
+                    // task 38: the alarm addon's areas - only devices of the type ALARM-AREA
+                    const all = (config.metadata && config.metadata.devices) || {};
+                    Object.keys(all).forEach((iface) => {
+                        const devices = all[iface] || {};
+                        Object.keys(devices).forEach((addr) => {
+                            const device = devices[addr];
+                            if (device && !device.PARENT && device.TYPE === alarm.AREA_TYPE) {
+                                object[addr] = {
+                                    name: config.channelNames[addr + ':1'] || config.channelNames[addr] || addr,
+                                    iface,
+                                };
+                            }
+                        });
+                    });
+                    res.status(200).send(JSON.stringify(object));
+                    break;
+                }
 
                 case 'signal': {
                     const devices = config.metadata.devices[request.query.iface];
@@ -3213,12 +3233,14 @@ module.exports = function (RED) {
                 this.logicIface = iface;
             }
 
+            const isAlarm = !isLogic && alarm.isAlarmIface(iface, info);
             this.logger.info(
                 'lite-rpc: the interface ' +
                     iface +
                     (info.addon ? ' of the addon ' + info.addon : '') +
                     ' is followed as well' +
-                    (isLogic ? ' - the system variables and programs' : ''),
+                    (isLogic ? ' - the system variables and programs' : '') +
+                    (isAlarm ? ' - the alarm areas' : ''),
             );
             this.pushStatus();
             return true;
@@ -3334,6 +3356,50 @@ module.exports = function (RED) {
             }
 
             return {iface: logic.LOGIC_IFACE, waiting: true};
+        }
+
+        /**
+         * task 38: the alarm addon's interface this connection follows, else null.
+         * @returns {string|null}
+         */
+        alarmIface() {
+            const found = Object.keys(this.ifaceTypes).find(
+                (iface) =>
+                    this.ifaceTypes[iface].addonIface &&
+                    !logic.isLogicIface(iface, {addon: this.ifaceTypes[iface].addon}) &&
+                    alarm.isAlarmIface(iface, {addon: this.ifaceTypes[iface].addon}),
+            );
+            return found || null;
+        }
+
+        /**
+         * task 38: what the alarm node shows: the alarm interface, or why there is none (a CCU, a
+         * connection without lite-rpc, the addon not installed), or that it is not known yet.
+         * @returns {{iface: string, error?: string, waiting?: boolean}}
+         */
+        alarmSource() {
+            const iface = this.alarmIface();
+            if (iface) {
+                return {iface};
+            }
+
+            if (!this.metaMode) {
+                // a CCU once its interfaces answer; until then it may still turn out to be openccu-lite
+                const ccuUp = Object.keys(this.ifaceStatus).some((name) => this.ifaceStatus[name]);
+                return ccuUp
+                    ? {iface: alarm.ALARM_IFACE, error: 'needs openccu-lite'}
+                    : {iface: alarm.ALARM_IFACE, waiting: true};
+            }
+
+            if (!this.lite) {
+                return {iface: alarm.ALARM_IFACE, error: 'needs lite-rpc'};
+            }
+
+            if (this.liteListed) {
+                return {iface: alarm.ALARM_IFACE, error: 'alarm addon not installed'};
+            }
+
+            return {iface: alarm.ALARM_IFACE, waiting: true};
         }
 
         /**
