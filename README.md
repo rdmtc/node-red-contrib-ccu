@@ -67,6 +67,16 @@ CCU-Jack keep their own connections.
   on the system, or a paired connection); without the addon the nodes show _Logic addon not installed_ and a write
   is refused with that reason. `ccu-poll` has nothing to poll there (the values are events). **HM-Script does not
   exist there**: the `ccu-script` node stays in the flows and answers every message with an error.
+- **Alarm areas come from the alarm system addon.** It offers each area as a device `area-<key>` (type `ALARM-AREA`)
+  of its interface `Alarm`, followed like Logic's without a checkbox, so the value and event nodes reach an area like
+  any device. The `ccu-alarm` node is made for it: pick an area (the editor lists only alarm areas), and it emits the
+  area's state as Home Assistant names it (`disarmed`, `arming`, `armed_home`, `armed_away`, `pending`, `triggered`)
+  with the alarm (kind, sensor), readiness, open sensors, delay and pre-alarm in one message per change; it takes
+  `arm_home`, `arm_away`, `disarm`, `silence`, `acknowledge` and `panic` in `msg.payload`. The alarm system decides
+  what a command may do: arming, disarming, silencing and acknowledging are refused until the area's switch
+  _Scharf/Unscharf über lite-rpc erlauben_ (_Allow arming and disarming over lite-rpc_) is on - the node shows
+  _refused: lite-rpc switch off_ and its error names the switch -, arming is refused while sensors are open, and a
+  panic alarm always works.
 
 ## Topics
 
@@ -79,12 +89,13 @@ Every node that emits messages builds `msg.topic` from the same template, config
 | get value | _(empty: `msg.topic` stays as it came in)_        |
 | sysvar    | `hm/status/sysvar/${Name}`                        |
 | program   | `hm/status/program/${Name}`                       |
+| alarm     | `hm/status/alarm/${Name}`                         |
 | rpc       | `${CCU}/${Interface}/${Method}`                   |
 | script    | `${CCU}/${Interface}`                             |
 
 Placeholders are the message's properties, matched case-insensitively: `${CCU}`, `${Interface}`, `${device}`,
 `${deviceName}`, `${deviceType}`, `${channel}`, `${channelName}`, `${channelType}`, `${channelIndex}`, `${datapoint}`,
-`${datapointName}`; `${Name}` for a variable or program, `${Method}` for an RPC call. To get one scheme everywhere -
+`${datapointName}`; `${Name}` for a variable, program or alarm area, `${Method}` for an RPC call. To get one scheme everywhere -
 `hm/<interface>/<channel>/<datapoint>`, say - enter `hm/${Interface}/${channel}/${datapoint}` in each node. A default
 applies to newly placed nodes only: existing nodes keep the topic they were saved with (the default of the sysvar
 and program nodes was `ReGaHSS/${Name}` until 4.16.0), so existing flows and subscriptions keep working. The value node's input accepts a datapoint address in

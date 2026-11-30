@@ -5,6 +5,21 @@ Notable changes to node-red-contrib-ccu. Format follows
 user-visible symptom and the cause, not the commit list (the release notes
 append commits automatically).
 
+## Unreleased
+
+### Added
+
+- **The alarm node for openccu-lite's alarm system.** `ccu-alarm` follows one
+  area of the alarm system addon: its state as Home Assistant names it
+  (`disarmed`, `arming`, `armed_home`, `armed_away`, `pending`, `triggered`)
+  in `msg.payload`, with `msg.alarm` (active, kind, sensor), `ready`,
+  `openSensors`, `delay` and `prealarm`, one message per change; and it takes
+  `arm_home`, `arm_away`, `disarm`, `silence`, `acknowledge` and `panic` (Home
+  Assistant's service names as well). The editor lists only the system's
+  alarm areas. A command the area refuses because its switch _Scharf/Unscharf
+  über lite-rpc erlauben_ is off shows on the node and in an error that names
+  the switch and where to set it; a panic alarm needs no switch.
+
 ## 4.17.1 (2026-11-29)
 
 ### Fixed
