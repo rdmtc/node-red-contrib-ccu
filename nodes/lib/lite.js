@@ -284,6 +284,9 @@ class LiteConnection {
      * @param {function(string, string)} options.onInterface (iface, state): up | down | restarted | added | removed
      * @param {function(string)} options.onStatus the client's state: connecting | ready | degraded | offline | closed
      * @param {function(Map)} [options.onValues] box.values once ready (the state store's picture)
+     * @param {function(object)} [options.onState] one value of the picture the state store reported after the
+     *     picture was taken ({interface, address, key, value, ts, lc, confirmed, source}): its sweep or a re-read
+     *     found it, no event of a device announced it
      * @param {object} options.logger {debug, info, warn, error}
      * @param {number} [options.timeout] per request, ms
      * @param {Function} [options.createClient] for tests, in place of new OccuLite()
@@ -402,6 +405,22 @@ class LiteConnection {
         box.on('interface', (event) => {
             if (!this.closed && this.box === box) {
                 this.options.onInterface(event.interface, event.state);
+            }
+        });
+        // The state store's own reports (source sweep or restored: its sweep, the re-read after a write to
+        // a virtual heating group, a maintenance read) are no device events - the callback table does not
+        // get them - but they are the picture changing: a group without members never sends an event for
+        // its set point, the store reads it again and says so.
+        box.on('value', (event) => {
+            if (
+                !this.closed &&
+                this.box === box &&
+                this.ready &&
+                this.options.onState &&
+                event &&
+                (event.source === 'sweep' || event.source === 'restored')
+            ) {
+                this.options.onState(event);
             }
         });
         box.on('resync', () => {

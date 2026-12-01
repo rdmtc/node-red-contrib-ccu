@@ -3037,6 +3037,7 @@ module.exports = function (RED) {
                     }
                 },
                 onValues: (values) => this.applyLiteValues(values),
+                onState: (event) => this.applyLiteState(event),
             });
             this.logger.info(
                 'lite-rpc: ' + ifaces.join(', ') + ' through ' + url + ' (occulite-client), no callback server',
@@ -5422,6 +5423,54 @@ module.exports = function (RED) {
 
             this.logger.error('unsubscribeProgram called for unknown callback', id);
             return false;
+        }
+
+        /**
+         * One value of the state store's picture that changed after it was taken: the store's sweep,
+         * its re-read of a virtual heating group after a write, or a maintenance read found a value
+         * no event announced. It goes into the values cache and to the nodes as the picture does -
+         * a cached value (`cache: true`), not a device's event - and only when it differs from what
+         * the cache holds: a confirmation of the same value is nothing new.
+         * @param {{interface: string, address: string, key: string, value: *, ts?: number, lc?: number, confirmed?: boolean}} event
+         */
+        applyLiteState(event) {
+            const {interface: iface, address: channel, key: datapoint} = event || {};
+            if (
+                !this.litePictured ||
+                !channel ||
+                !datapoint ||
+                !this.liteWants(iface) ||
+                iface === this.logicIface ||
+                datapoint.startsWith('PRESS_')
+            ) {
+                return;
+            }
+
+            const datapointName = iface + '.' + channel + '.' + datapoint;
+            const cached = this.values[datapointName];
+            const ts = event.ts || now();
+            const message = this.createMessage(iface, channel, datapoint, event.value, {
+                cache: true,
+                change: false,
+                working: false,
+                uncertain: event.confirmed === false,
+                ts,
+                lc: event.lc || ts,
+            });
+            if (cached && cached.value === message.value) {
+                if (cached.uncertain && !message.uncertain) {
+                    // confirmed: the same value, now a certain one
+                    this.values[datapointName] = message;
+                }
+
+                return;
+            }
+
+            this.logger.debug(
+                'lite-rpc: the state store reports ' + datapointName + ' = ' + JSON.stringify(message.value),
+            );
+            this.values[datapointName] = message;
+            this.callCallbacks(message);
         }
 
         /**

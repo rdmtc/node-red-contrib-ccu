@@ -415,6 +415,42 @@ describe('openccu-lite through lite-rpc with occulite-client (task 14)', functio
             .length.should.equal(1);
     });
 
+    it("the state store's own reports (a sweep, a re-read) update the cache and reach the nodes as cached values", async () => {
+        await start({}, {nc: {metaToken: TOKEN}});
+        (await until(() => nc.cachedValuesReceived === true && nc.litePictured === true, 15000)).should.be.true();
+        // whatever the tests before left in the fake system
+        const before = nc.values['HmIP-RF.ABC1:1.STATE'].payload;
+        before.should.be.Boolean();
+        const report = (key, value) =>
+            fake.push('state', {interface: 'HmIP-RF', address: 'ABC1:1', key, value, confirmed: true, source: 'sweep'});
+        const cached = [];
+        const events = [];
+        nc.subscribe({cache: true, change: true, datapointName: 'HmIP-RF.ABC1:1.STATE'}, (m) => cached.push(m));
+        nc.subscribe({cache: false, datapointName: 'HmIP-RF.ABC1:1.STATE'}, (m) => events.push(m));
+        cached.length.should.equal(1); // the replay at subscribe
+        cached[0].payload.should.equal(before);
+
+        // the store read the channel again and found another value: no event of a device
+        report('STATE', !before);
+        (await until(() => cached.length === 2, 5000)).should.be.true();
+        cached[1].should.have.properties({payload: !before, cache: true, change: false, uncertain: false});
+        nc.values['HmIP-RF.ABC1:1.STATE'].payload.should.equal(!before);
+
+        // a confirmation of the same value is nothing new; a key press is never a state
+        report('STATE', !before);
+        report('PRESS_SHORT', true);
+        await wait(500);
+        cached.length.should.equal(2);
+        should(nc.values['HmIP-RF.ABC1:1.PRESS_SHORT']).be.undefined();
+        // a subscription without the cache got none of it: these are no events
+        events.length.should.equal(0);
+
+        // an event still is one
+        fake.event('HmIP-RF', 'ABC1:1', 'STATE', before);
+        (await until(() => events.length === 1, 5000)).should.be.true();
+        events[0].should.have.properties({payload: before, cache: false});
+    });
+
     it('B-46: with the ReGaHSS unticked the system is still detected - lite-rpc and the names', async () => {
         await start({regaEnabled: false}, {nc: {metaToken: TOKEN}});
         (
