@@ -148,4 +148,47 @@ function castSysvar(value, sysvar) {
     return value;
 }
 
-module.exports = {castValue, castSysvar, enumList};
+/**
+ * A value an interface process reported, as its paramset type. hmipserver's interface of the
+ * virtual heating groups (VirtualDevices) answers many datapoints as untyped XML-RPC values, which
+ * arrive as strings: `"false"` for a BOOL - truthy in every flow that takes it as it comes -,
+ * `"20.0"` for a FLOAT. Only a string is ever changed, and only where it is a value of the type
+ * (BOOL, ACTION, FLOAT, INTEGER, ENUM); everything else comes back as it is.
+ * @param {*} value
+ * @param {string} [type] the description's TYPE
+ * @returns {*}
+ */
+function castReported(value, type) {
+    if (typeof value !== 'string') {
+        return value;
+    }
+
+    const text = value.trim();
+    if (type === 'BOOL' || type === 'ACTION') {
+        if (text === 'true' || text === '1') {
+            return true;
+        }
+
+        if (text === 'false' || text === '0') {
+            return false;
+        }
+
+        return value;
+    }
+
+    if (text === '' || !Number.isFinite(Number(text))) {
+        return value;
+    }
+
+    if (type === 'FLOAT') {
+        return Number(text);
+    }
+
+    if ((type === 'INTEGER' || type === 'ENUM') && Number.isInteger(Number(text))) {
+        return Number(text);
+    }
+
+    return value;
+}
+
+module.exports = {castValue, castReported, castSysvar, enumList};

@@ -18,7 +18,7 @@
  * @param {object} [additions] merged into the message (cache, working, uncertain, ts, lc, ...)
  * @returns {object} the message
  */
-const {enumList} = require('./cast.js');
+const {enumList, castReported} = require('./cast.js');
 
 function createMessage(ccu, iface, channel, datapoint, payload, additions) {
     const datapointName = iface + '.' + channel + '.' + datapoint;
@@ -33,13 +33,17 @@ function createMessage(ccu, iface, channel, datapoint, payload, additions) {
     const ts = Date.now();
     let change = false;
 
-    const valueStable = additions && additions.working ? ccu.values[datapointName].valueStable : payload;
-
     let description = {};
     if (ccu.metadata.devices[iface] && ccu.metadata.devices[iface][channel]) {
         description =
             ccu.getParamsetDescription(iface, ccu.metadata.devices[iface][channel], 'VALUES', datapoint) || {};
     }
+
+    // the virtual heating groups' interface reports untyped values, which arrive as strings
+    // ("false", "20.0"): the message carries them as the datapoint's type
+    payload = castReported(payload, description.TYPE);
+
+    const valueStable = additions && additions.working ? ccu.values[datapointName].valueStable : payload;
 
     if (
         description.TYPE === 'ACTION' ||

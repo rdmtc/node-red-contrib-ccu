@@ -102,3 +102,25 @@ test('sysvar number: enum name becomes index, strings parse, junk becomes 0', ()
     assert.equal(castSysvar('2.5', {valueType: 'number', enum: []}), 2.5);
     assert.equal(castSysvar('junk', {valueType: 'number', enum: []}), 0);
 });
+
+const {castReported} = require('../../nodes/lib/cast.js');
+
+test('castReported: only strings, only where they are a value of the type', () => {
+    assert.equal(castReported('false', 'BOOL'), false);
+    assert.equal(castReported('true', 'BOOL'), true);
+    assert.equal(castReported('1', 'ACTION'), true);
+    assert.equal(castReported(' 0 ', 'BOOL'), false);
+    assert.equal(castReported('20.0', 'BOOL'), '20.0');
+    assert.equal(castReported('', 'BOOL'), '');
+    assert.equal(castReported('20.5', 'FLOAT'), 20.5);
+    assert.equal(castReported('warm', 'FLOAT'), 'warm');
+    assert.equal(castReported('', 'FLOAT'), '');
+    assert.equal(castReported('12', 'INTEGER'), 12);
+    assert.equal(castReported('3.0', 'ENUM'), 3);
+    assert.equal(castReported('3.5', 'INTEGER'), '3.5');
+    assert.equal(castReported('1', 'STRING'), '1');
+    assert.equal(castReported('false', undefined), 'false');
+    assert.equal(castReported(false, 'BOOL'), false);
+    assert.equal(castReported(21, 'FLOAT'), 21);
+    assert.equal(castReported(1, 'BOOL'), 1);
+});

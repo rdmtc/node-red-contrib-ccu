@@ -107,3 +107,20 @@ test('initializes the values cache entry when missing', () => {
     createMessage(ccu, 'HmIP-RF', 'ABC:1', 'STATE', true);
     assert.deepEqual(ccu.values['HmIP-RF.ABC:1.STATE'], {});
 });
+
+test('a string reported for a typed datapoint is cast (the virtual heating groups report untyped values)', () => {
+    const types = {LOWBAT: 'BOOL', SET_TEMPERATURE: 'FLOAT', CONTROL_MODE: 'ENUM', INFO: 'STRING'};
+    const ccu = fakeCcu({getParamsetDescription: (_iface, _device, _ps, datapoint) => ({TYPE: types[datapoint]})});
+    const lowbat = createMessage(ccu, 'HmIP-RF', 'ABC:1', 'LOWBAT', 'false');
+    assert.equal(lowbat.value, false);
+    assert.equal(lowbat.payload, false);
+    assert.equal(lowbat.valueStable, false);
+    ccu.values[lowbat.datapointName] = lowbat;
+    // the same value again, typed this time, is no change
+    assert.equal(createMessage(ccu, 'HmIP-RF', 'ABC:1', 'LOWBAT', false).change, false);
+    assert.equal(createMessage(ccu, 'HmIP-RF', 'ABC:1', 'SET_TEMPERATURE', '20.0').value, 20);
+    assert.equal(createMessage(ccu, 'HmIP-RF', 'ABC:1', 'CONTROL_MODE', '1').value, 1);
+    assert.equal(createMessage(ccu, 'HmIP-RF', 'ABC:1', 'INFO', '20.0').value, '20.0');
+    // no description: as it came
+    assert.equal(createMessage(ccu, 'HmIP-RF', 'ABC:1', 'OTHER', 'false').value, 'false');
+});
