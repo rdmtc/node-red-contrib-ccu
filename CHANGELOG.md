@@ -5,6 +5,31 @@ Notable changes to node-red-contrib-ccu. Format follows
 user-visible symptom and the cause, not the commit list (the release notes
 append commits automatically).
 
+## Unreleased
+
+### Fixed
+
+- **Text values from the virtual heating groups.** The CCU's interface of the
+  virtual heating groups (`VirtualDevices`) reports many datapoints as untyped
+  values, which arrived as text: `"false"` for a battery or reachability
+  state - which every flow and every node that tests the value takes as true -
+  and `"20.0"` for a temperature. A text value reported for a datapoint whose
+  description says BOOL, ACTION, FLOAT, INTEGER or ENUM is now converted to
+  that type before it reaches the value cache, the nodes and `msg.payload`.
+  Text that is no value of the type, and every datapoint of type STRING, stays
+  as it is.
+- **openccu-lite: a value the system found without an event stayed
+  unknown until the next deploy.** The system's state store reports what it
+  reads itself - at its start, after a write to a virtual heating group
+  (which sends no event while it has no members), from a device's maintenance
+  channel - as a state message, not as a device's event. The connection took
+  such a message only into the picture it reads when it connects, never
+  afterwards. Now a state message whose value differs from the cached one
+  updates the value cache and reaches the nodes the way a cached value does
+  at start (`msg.cache` true): nodes that take cached values see it, flows
+  that only take events are not triggered by it. A key press is never taken
+  this way.
+
 ## 4.18.0 (2026-11-30)
 
 ### Added
