@@ -843,9 +843,10 @@ function deviceBlock(ctx, iface, device) {
             const writable = Boolean(ops & 2);
             const dpLabel = ch.index === 0 && ch.role === 'maintenance' ? prettify(dp) : `${label} ${prettify(dp)}`;
             const enabled = facts.enabled === true;
+            const entCat = facts.ent_cat || (ch.index === 0 && facts.ent_cat_ch0);
             const common = {
                 ...(facts.dev_cla && {dev_cla: facts.dev_cla}),
-                ...(facts.ent_cat && {ent_cat: facts.ent_cat}),
+                ...(entCat && {ent_cat: entCat}),
                 ...(!enabled && {en: false}),
             };
             // sensor/number accept only their own device classes, select none at all

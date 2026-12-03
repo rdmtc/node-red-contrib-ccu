@@ -137,10 +137,17 @@ function isFraction(description) {
 /**
  * Home Assistant facts of a datapoint by name: device class, state class, unit override,
  * entity category, enabled by default. Anything not listed is a plain sensor / binary_sensor,
- * disabled by default.
+ * disabled by default. `ent_cat_ch0` is the entity category the datapoint has on channel 0
+ * only: there ACTUAL_TEMPERATURE is the temperature inside an HmIP actuator, not a room's.
  */
 const PARAMETERS = {
-    ACTUAL_TEMPERATURE: {dev_cla: 'temperature', stat_cla: 'measurement', unit: '°C', enabled: true},
+    ACTUAL_TEMPERATURE: {
+        dev_cla: 'temperature',
+        stat_cla: 'measurement',
+        unit: '°C',
+        enabled: true,
+        ent_cat_ch0: 'diagnostic',
+    },
     TEMPERATURE: {dev_cla: 'temperature', stat_cla: 'measurement', unit: '°C', enabled: true},
     SET_POINT_TEMPERATURE: {dev_cla: 'temperature', unit: '°C'},
     SET_TEMPERATURE: {dev_cla: 'temperature', unit: '°C'},

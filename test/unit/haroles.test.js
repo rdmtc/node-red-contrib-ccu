@@ -79,7 +79,7 @@ test('PARAMETERS facts are well-formed', () => {
     for (const [name, facts] of Object.entries(PARAMETERS)) {
         for (const key of Object.keys(facts)) {
             assert.ok(
-                ['dev_cla', 'stat_cla', 'unit', 'ent_cat', 'enabled', 'inverted'].includes(key),
+                ['dev_cla', 'stat_cla', 'unit', 'ent_cat', 'ent_cat_ch0', 'enabled', 'inverted'].includes(key),
                 `${name}.${key}`,
             );
         }

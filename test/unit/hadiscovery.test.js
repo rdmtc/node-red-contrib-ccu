@@ -150,6 +150,52 @@ test('maintenance channel: availability from UNREACH, diagnostics disabled by de
     assert.equal(unreach.val_tpl, "{{ 'OFF' if value_json.val else 'ON' }}", 'connectivity is inverted UNREACH');
 });
 
+test('ACTUAL_TEMPERATURE: diagnostic on channel 0 (the temperature inside an HmIP actuator), a measurement elsewhere', () => {
+    const chip = block(bsm()).components['0_ACTUAL_TEMPERATURE'];
+    assert.equal(chip.ent_cat, 'diagnostic');
+    // nothing else of the entity changes: topic, unique id, classes, enabled by default
+    assert.equal(chip.p, 'sensor');
+    assert.equal(chip.dev_cla, 'temperature');
+    assert.equal(chip.stat_cla, 'measurement');
+    assert.equal(chip.unit_of_meas, '°C');
+    assert.equal(chip.en, undefined);
+    assert.match(chip.uniq_id, /_0_ACTUAL_TEMPERATURE$/);
+    assert.equal(chip.stat_t, 'hm/status/ABC0001:0/ACTUAL_TEMPERATURE');
+
+    // a thermostat's room temperature stays the climate entity's current temperature
+    const trv = block(
+        fixture('HmIP-RF', 'ABC0003', 'HmIP-eTRV-2', '2.2.8', 4, ['MAINTENANCE', 'HEATING_CLIMATECONTROL_TRANSCEIVER']),
+    );
+    assert.equal(trv.components['1_CLIMATE'].curr_temp_t, 'hm/status/ABC0003:1/ACTUAL_TEMPERATURE');
+    assert.equal(trv.components['1_CLIMATE'].ent_cat, undefined);
+    assert.equal(trv.components['0_ACTUAL_TEMPERATURE'], undefined);
+
+    // a temperature sensor: the same datapoint on channel 0 and on channels 1 and 2 of one device
+    const temperature = {TYPE: 'FLOAT', UNIT: '°C', OPERATIONS: 5, MIN: -3276.8, MAX: 3276.7, DEFAULT: 0};
+    const devices = {
+        'HmIP-RF': {
+            SENSOR: {ADDRESS: 'SENSOR', TYPE: 'HmIP-TEST', CHILDREN: ['SENSOR:0', 'SENSOR:1', 'SENSOR:2']},
+            'SENSOR:0': {ADDRESS: 'SENSOR:0', TYPE: 'MAINTENANCE', PARENT: 'SENSOR', PARENT_TYPE: 'HmIP-TEST'},
+            'SENSOR:1': {ADDRESS: 'SENSOR:1', TYPE: 'CLIMATE_TRANSCEIVER', PARENT: 'SENSOR', PARENT_TYPE: 'HmIP-TEST'},
+            'SENSOR:2': {ADDRESS: 'SENSOR:2', TYPE: 'CLIMATE_TRANSCEIVER', PARENT: 'SENSOR', PARENT_TYPE: 'HmIP-TEST'},
+        },
+    };
+    const sensor = block({
+        devices,
+        description: () => ({ACTUAL_TEMPERATURE: temperature}),
+        channelName: () => undefined,
+    });
+    assert.equal(sensor.components['0_ACTUAL_TEMPERATURE'].ent_cat, 'diagnostic');
+    for (const key of ['1_ACTUAL_TEMPERATURE', '2_ACTUAL_TEMPERATURE']) {
+        const room = sensor.components[key];
+        assert.equal(room.p, 'sensor');
+        assert.equal('ent_cat' in room, false, key);
+        assert.equal(room.dev_cla, 'temperature');
+        assert.equal(room.stat_cla, 'measurement');
+        assert.equal(room.en, undefined);
+    }
+});
+
 test('generic: false keeps only semantic entities', () => {
     const b = block(bsm(), {generic: false});
     assert.ok(b.components['0_UNREACH'], 'has a device class → kept');
